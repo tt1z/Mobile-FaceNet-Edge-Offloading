@@ -43,10 +43,11 @@ class PartitionDecisionEngine(
         private const val EMA_ALPHA = 0.35
         private const val HYSTERESIS_DELTA_MS = 10.0
         private const val MAX_RTT_FALLBACK_MS = 300.0
-        private const val PRIOR_LOCAL_GPU_FACE_MS = 75.0
-        private const val PRIOR_LOCAL_CPU_FACE_MS = 150.0
-        private const val PRIOR_EDGE_SLOT_MS = 18.0
-        private const val PRIOR_CROP_KB = 4.5
+        // Calibrated from Part A/B Huawei Mate 40 Pro + PC Edge measurements
+        private const val PRIOR_LOCAL_GPU_FACE_MS = 95.0
+        private const val PRIOR_LOCAL_CPU_FACE_MS = 82.0
+        private const val PRIOR_EDGE_SLOT_MS = 12.0
+        private const val PRIOR_CROP_KB = 4.6
         private const val PRIOR_BANDWIDTH_KBPS = 5000.0 // 5 Mbps conservative initial prior
     }
 
@@ -56,6 +57,7 @@ class PartitionDecisionEngine(
 
     // Monitored runtime context (protected by lock)
     private var isServerReachable: Boolean = false
+    private var resetRttNextProbe: Boolean = true
     private var consecutiveFailures: Int = 0
     private var emaRttMs: Double = 20.0
     private var emaBandwidthKbps: Double = PRIOR_BANDWIDTH_KBPS
@@ -89,6 +91,7 @@ class PartitionDecisionEngine(
             // Reset RTT/BW priors to match the newly chosen profile immediately before probe returns
             val profile = offloadClient.netProfile
             synchronized(lock) {
+                resetRttNextProbe = true
                 when (profile) {
                     NetProfile.SIM_WEAK -> {
                         emaRttMs = 190.0
@@ -103,6 +106,7 @@ class PartitionDecisionEngine(
                         emaBandwidthKbps = 20000.0
                     }
                     NetProfile.REAL -> {
+                        emaRttMs = 10.0
                         emaBandwidthKbps = PRIOR_BANDWIDTH_KBPS
                     }
                 }
@@ -124,9 +128,10 @@ class PartitionDecisionEngine(
         val res = offloadClient.ping()
         synchronized(lock) {
             if (res.ok) {
-                if (!isServerReachable) {
-                    // Fresh reconnect: adopt observed RTT directly instead of stale average.
+                if (!isServerReachable || resetRttNextProbe) {
+                    // Fresh reconnect or profile switch: adopt observed RTT directly instead of stale average.
                     emaRttMs = res.rttMs.coerceAtLeast(1.0)
+                    resetRttNextProbe = false
                 } else {
                     emaRttMs = ema(emaRttMs, res.rttMs.coerceAtLeast(1.0))
                 }
