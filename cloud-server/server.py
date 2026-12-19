@@ -34,7 +34,7 @@ MODELS_DIR = BASE_DIR / "models"
 NET_PROFILES: Dict[str, Dict[str, Optional[float]]] = {
     "REAL": {"extra_rtt_ms": 0.0, "uplink_kbps": None},
     "SIM_5G": {"extra_rtt_ms": 12.0, "uplink_kbps": 20000.0},
-    "SIM_4G": {"extra_rtt_ms": 45.0, "uplink_kbps": 3000.0},
+    "SIM_4G": {"extra_rtt_ms": 90.0, "uplink_kbps": 2500.0},
     "SIM_WEAK": {"extra_rtt_ms": 180.0, "uplink_kbps": 300.0},
 }
 
